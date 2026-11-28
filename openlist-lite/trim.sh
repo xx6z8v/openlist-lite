@@ -1,0 +1,33 @@
+#!/bin/sh
+# Trim OpenList v4.2.10 source for a minimal router build.
+# Called from the OpenWrt package Build/Prepare with the source dir as $1.
+set -e
+SRC="$1"
+
+# 1) drivers/all.go: keep only the selected storage drivers.
+KEEP='139 189 alias alist_v3 baidu_netdisk cloudreve cloudreve_v4 ftp ilanzou lanzou local onedrive onedrive_sharelink openlist openlist_share s3 sftp virtual webdav wopan'
+ALLGO="$SRC/drivers/all.go"
+{
+  echo 'package drivers'
+  echo
+  echo 'import ('
+  for d in $KEEP; do
+    echo "	_ \"github.com/OpenListTeam/OpenList/v4/drivers/$d\""
+  done
+  echo ')'
+  echo
+  echo '// All do nothing, just for import'
+  echo 'func All() {}'
+} > "$ALLGO"
+
+# 2) cmd/root.go: drop offline-download + archive registrations.
+ROOTGO="$SRC/cmd/root.go"
+sed -i '\|_ "github.com/OpenListTeam/OpenList/v4/internal/archive"|d' "$ROOTGO"
+sed -i '|_ "github.com/OpenListTeam/OpenList/v4/internal/offline_download"|d' "$ROOTGO"
+
+# 3) No embedded frontend: keep public/dist with a placeholder so go:embed works.
+#    (Build/Prepare in the Makefile must NOT extract the frontend tarball.)
+mkdir -p "$SRC/public/dist"
+echo 'placeholder - frontend served from CDN (lite)' > "$SRC/public/dist/.keep"
+
+echo "openlist trimmed: $(echo $KEEP | wc -w) drivers kept, frontend removed"
