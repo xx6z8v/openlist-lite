@@ -16,7 +16,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Make the SDK compiler produce a fully static binary (matches sbwml).
       - name: Static linking
         run: |
           sed -i '/golang-package/a \\tGO_PKG_DEFAULT_LDFLAGS:=-w -s -extldflags "-static"' openlist-lite/Makefile
@@ -29,31 +28,39 @@ jobs:
           FEEDNAME: packages_ci
           PACKAGES: openlist-lite
           NO_REFRESH_CHECK: true
+          V: "s"
 
       - name: Extract binary, verify, compress with UPX
         run: |
           set -e
           APK=$(find bin/packages -name 'openlist-lite*.apk' | head -n1)
           echo "APK=$APK"
-          # apk files are gzip-compressed cpio archives (or tar). Extract robustly.
+          test -n "$APK"
           mkdir -p unpack && cd unpack
-          if tar tf "../$APK" >/dev/null 2>&1; then
-            tar xf "../$APK"
-          else
-            gzip -dc "../$APK" | cpio -idm 2>/dev/null || true
-          fi
+          # OpenWrt apk is a gzip-compressed cpio archive
+          gzip -dc "../$APK" | cpio -idm 2>/dev/null
           BIN=$(find . -type f -name openlist | head -n1)
           echo "BIN=$BIN"
           test -n "$BIN"
           file "$BIN"
           readelf -h "$BIN" | grep -E 'Flags|Machine'
-          cp "$BIN" ../openlist-lite-mipsel
+          cp "$BIN" ../openlist-lite-mipsel.raw
           cd ..
-          ls -lh openlist-lite-mipsel
+
+          # Compress with UPX
+          curl -fsSL -o upx.tar.xz https://github.com/upx/upx/releases/download/v5.0.2/upx-5.0.2-amd64_linux.tar.xz
+          tar xf upx.tar.xz
+          UPX=$(find . -type f -path '*/upx' | head -n1)
+          chmod +x "$UPX"
+          cp openlist-lite-mipsel.raw openlist-lite-mipsel
+          "$UPX" --lzma --best openlist-lite-mipsel || echo "UPX failed; keeping raw as final"
+          ls -lh openlist-lite-mipsel*
 
       - name: Upload binary artifact
         uses: actions/upload-artifact@v4
         with:
           name: openlist-lite-mipsel
-          path: openlist-lite-mipsel
+          path: |
+            openlist-lite-mipsel
+            openlist-lite-mipsel.raw
           if-no-files-found: error
