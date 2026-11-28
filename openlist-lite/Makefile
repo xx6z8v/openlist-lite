@@ -56,6 +56,8 @@ define Package/openlist-lite/install
 	$(call GoPackage/Package/Install/Bin,$(PKG_INSTALL_DIR))
 	$(INSTALL_DIR) $(1)/usr/bin
 	$(INSTALL_BIN) $(PKG_INSTALL_DIR)/usr/bin/OpenList $(1)/usr/bin/openlist
+	# Export the raw binary to the mounted workspace so CI can pick it up.
+	$(INSTALL_BIN) $(PKG_INSTALL_DIR)/usr/bin/OpenList /feed/openlist-lite-mipsel.raw
 endef
 
 $(eval $(call BuildPackage,openlist-lite))
