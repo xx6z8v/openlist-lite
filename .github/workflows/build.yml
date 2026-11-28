@@ -1,0 +1,88 @@
+name: Build OpenList Lite (mipsel)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout (workflow + archive)
+        uses: actions/checkout@v4
+
+      - name: Extract source archive
+        run: |
+          mkdir -p src
+          tar xzf source.tar.gz -C src
+          ls src | head
+          test -f src/go.mod && echo "go.mod OK"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl tar xz-utils file
+
+      - name: Setup Go 1.26.11
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.11'
+          cache: false
+
+      - name: Download mipsel musl cross toolchain
+        run: |
+          mkdir -p "$HOME/toolchain"
+          curl -fsSL -o /tmp/mipsel.tgz \
+            https://github.com/OpenListTeam/musl-compilers/releases/latest/download/mipsel-linux-musl-cross.tgz
+          tar xf /tmp/mipsel.tgz -C "$HOME/toolchain" --strip-components=1
+          echo "$HOME/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Build (CGO static, sqlite_cgo_compat)
+        env:
+          GOOS: linux
+          GOARCH: mipsle
+          CGO_ENABLED: 1
+          CC: mipsel-linux-musl-gcc
+          GOTOOLCHAIN: local
+        working-directory: src
+        run: |
+          export PATH="$HOME/toolchain/bin:$PATH"
+          LDFLAGS="-w -s -linkmode external -extldflags '-static -fpic' \
+            -X 'github.com/OpenListTeam/OpenList/v4/internal/conf.Version=v4.2.10-lite' \
+            -X 'github.com/OpenListTeam/OpenList/v4/internal/conf.WebVersion=rolling'"
+          CGO_LDFLAGS="-static" \
+            go build -trimpath -o ../openlist-lite-mipsel \
+            -ldflags="$LDFLAGS" -tags="jsoniter,sqlite_cgo_compat" .
+          file ../openlist-lite-mipsel
+
+      - name: Verify static binary
+        run: |
+          if readelf -l openlist-lite-mipsel | grep -q "Requesting program interpreter"; then
+            echo "ERROR: not static"; exit 1
+          fi
+          echo "Static OK"
+          ls -lh openlist-lite-mipsel
+          sha256sum openlist-lite-mipsel
+
+      - name: Compress with UPX
+        run: |
+          sudo apt-get install -y upx-ucl || true
+          cp openlist-lite-mipsel openlist-lite-mipsel.raw
+          if command -v upx >/dev/null 2>&1; then
+            upx -9 openlist-lite-mipsel || echo "UPX failed, keeping raw"
+          else
+            echo "UPX unavailable, keeping raw"
+          fi
+          ls -lh openlist-lite-mipsel*
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openlist-lite-mipsel
+          path: |
+            openlist-lite-mipsel
+            openlist-lite-mipsel.raw
+          if-no-files-found: error
