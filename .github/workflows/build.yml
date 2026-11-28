@@ -31,27 +31,13 @@ jobs:
           V: "s"
 
       - name: Locate compiled binary
-        id: findbin
         run: |
           set -e
-          BIN=""
-          # 1) Try the SDK build_dir on the runner
-          BIN=$(find /home/runner/work -type f -name OpenList -path '*OpenList-4.2.10*' 2>/dev/null | head -n1)
-          # 2) Fall back to extracting the apk (zstd-compressed cpio)
-          if [ -z "$BIN" ]; then
-            APK=$(find bin/packages -name 'openlist-lite*.apk' | head -n1)
-            echo "APK=$APK"
-            mkdir -p unpack && cd unpack
-            zstd -dc "../$APK" 2>/dev/null | cpio -idm 2>/dev/null || cat "../$APK" | cpio -idm 2>/dev/null || true
-            cd ..
-            BIN=$(find unpack -type f -name openlist | head -n1)
-          fi
-          echo "BIN=$BIN"
-          test -n "$BIN"
+          # Makefile install step copies raw binary to /feed (= workspace root on runner)
+          BIN="openlist-lite-mipsel.raw"
+          ls -lh "$BIN"
           file "$BIN"
           readelf -h "$BIN" | grep -E 'Flags|Machine'
-          cp "$BIN" openlist-lite-mipsel.raw
-          ls -lh openlist-lite-mipsel.raw
 
       - name: Compress with UPX
         run: |
