@@ -31,9 +31,10 @@ ALLGO="$SRC/drivers/all.go"
 } > "$ALLGO"
 
 # 2) cmd/root.go: drop offline-download + archive registrations.
+#    Use grep -v (busybox-friendly) instead of sed with unusual delimiters.
 ROOTGO="$SRC/cmd/root.go"
-sed -i '\|_ "github.com/OpenListTeam/OpenList/v4/internal/archive"|d' "$ROOTGO"
-sed -i '|_ "github.com/OpenListTeam/OpenList/v4/internal/offline_download"|d' "$ROOTGO"
+grep -v 'internal/archive"' "$ROOTGO" | grep -v 'internal/offline_download"' > "$ROOTGO.tmp"
+mv "$ROOTGO.tmp" "$ROOTGO"
 
 # 3) No embedded frontend: keep public/dist with a placeholder so go:embed works.
 mkdir -p "$SRC/public/dist"
