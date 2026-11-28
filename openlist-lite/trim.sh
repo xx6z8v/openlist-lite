@@ -36,8 +36,15 @@ ROOTGO="$SRC/cmd/root.go"
 grep -v 'internal/archive"' "$ROOTGO" | grep -v 'internal/offline_download"' > "$ROOTGO.tmp"
 mv "$ROOTGO.tmp" "$ROOTGO"
 
-# 3) No embedded frontend: keep public/dist with a placeholder so go:embed works.
+# 3) Embed only the lite frontend bootstrap index.html (JS/CSS load from CDN at runtime).
 mkdir -p "$SRC/public/dist"
-echo 'placeholder - frontend served from CDN (lite)' > "$SRC/public/dist/.keep"
+if command -v curl >/dev/null 2>&1; then
+  curl -fsSL --max-time 30 \
+    "https://cdn.jsdelivr.net/npm/@openlist-frontend/openlist-frontend@latest/dist/lite/index.html" \
+    -o "$SRC/public/dist/index.html" || echo 'curl failed; index.html will use fallback'
+fi
+if [ ! -s "$SRC/public/dist/index.html" ]; then
+  echo '<!doctype html><html><body>OpenList frontend CDN unavailable</body></html>' > "$SRC/public/dist/index.html"
+fi
 
-echo "openlist trimmed: $(echo $KEEP | wc -w) drivers kept, frontend removed"
+echo "openlist trimmed: $(echo $KEEP | wc -w) drivers kept, lite frontend bootstrap embedded"
