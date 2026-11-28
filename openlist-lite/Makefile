@@ -39,7 +39,7 @@ define Package/openlist-lite
   SUBMENU:=Web Servers/Proxies
   TITLE:=OpenList (trimmed, CDN frontend)
   URL:=https://github.com/OpenListTeam/OpenList
-  DEPENDS:=$(GO_ARCH_DEPENDS) +ca-bundle +upx
+  DEPENDS:=$(GO_ARCH_DEPENDS) +ca-bundle
 endef
 
 define Package/openlist-lite/description
@@ -56,7 +56,6 @@ define Package/openlist-lite/install
 	$(call GoPackage/Package/Install/Bin,$(PKG_INSTALL_DIR))
 	$(INSTALL_DIR) $(1)/usr/bin
 	$(INSTALL_BIN) $(PKG_INSTALL_DIR)/usr/bin/OpenList $(1)/usr/bin/openlist
-	/usr/bin/upx --lzma --best $(1)/usr/bin/openlist || true
 endef
 
 $(eval $(call BuildPackage,openlist-lite))
