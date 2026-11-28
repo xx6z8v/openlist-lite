@@ -4,6 +4,16 @@
 set -e
 SRC="$1"
 
+# Locate the real source root (github tarballs wrap files in OpenList-<ver>/).
+if [ ! -f "$SRC/go.mod" ]; then
+    SUB=$(find "$SRC" -maxdepth 2 -name go.mod -printf '%h\n' 2>/dev/null | head -n1)
+    if [ -n "$SUB" ]; then
+        SRC="$SUB"
+    fi
+fi
+echo "trim source root: $SRC"
+test -f "$SRC/go.mod" || { echo "ERROR: go.mod not found under $1"; exit 1; }
+
 # 1) drivers/all.go: keep only the selected storage drivers.
 KEEP='139 189 alias alist_v3 baidu_netdisk cloudreve cloudreve_v4 ftp ilanzou lanzou local onedrive onedrive_sharelink openlist openlist_share s3 sftp virtual webdav wopan'
 ALLGO="$SRC/drivers/all.go"
@@ -26,7 +36,6 @@ sed -i '\|_ "github.com/OpenListTeam/OpenList/v4/internal/archive"|d' "$ROOTGO"
 sed -i '|_ "github.com/OpenListTeam/OpenList/v4/internal/offline_download"|d' "$ROOTGO"
 
 # 3) No embedded frontend: keep public/dist with a placeholder so go:embed works.
-#    (Build/Prepare in the Makefile must NOT extract the frontend tarball.)
 mkdir -p "$SRC/public/dist"
 echo 'placeholder - frontend served from CDN (lite)' > "$SRC/public/dist/.keep"
 
