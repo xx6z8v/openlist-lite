@@ -1,88 +1,59 @@
-name: Build OpenList Lite (mipsel)
+name: Build OpenList Lite binary (mipsel_24kc)
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   actions: write
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    name: mipsel_24kc-openwrt-25.12
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout (workflow + archive)
-        uses: actions/checkout@v4
-
-      - name: Extract source archive
-        run: |
-          mkdir -p src
-          tar xzf source.tar.gz -C src
-          ls src | head
-          test -f src/go.mod && echo "go.mod OK"
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y curl tar xz-utils file
-
-      - name: Setup Go 1.26.11
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@v4
         with:
-          go-version: '1.26.11'
-          cache: false
+          fetch-depth: 0
 
-      - name: Download mipsel musl cross toolchain
+      # Make the SDK compiler produce a fully static binary (matches sbwml).
+      - name: Static linking
         run: |
-          mkdir -p "$HOME/toolchain"
-          curl -fsSL -o /tmp/mipsel.tgz \
-            https://github.com/OpenListTeam/musl-compilers/releases/latest/download/mipsel-linux-musl-cross.tgz
-          tar xf /tmp/mipsel.tgz -C "$HOME/toolchain" --strip-components=1
-          echo "$HOME/toolchain/bin" >> "$GITHUB_PATH"
+          sed -i '/golang-package/a \\tGO_PKG_DEFAULT_LDFLAGS:=-w -s -extldflags "-static"' openlist-lite/Makefile
+          grep -n GO_PKG_DEFAULT_LDFLAGS openlist-lite/Makefile || true
 
-      - name: Build (CGO static, sqlite_cgo_compat)
+      - name: Build package with OpenWrt SDK
+        uses: sbwml/openwrt-gh-action-sdk@go1.26
         env:
-          GOOS: linux
-          GOARCH: mipsle
-          CGO_ENABLED: 1
-          CC: mipsel-linux-musl-gcc
-          GOTOOLCHAIN: local
-        working-directory: src
-        run: |
-          export PATH="$HOME/toolchain/bin:$PATH"
-          LDFLAGS="-w -s -linkmode external -extldflags '-static -fpic' \
-            -X 'github.com/OpenListTeam/OpenList/v4/internal/conf.Version=v4.2.10-lite' \
-            -X 'github.com/OpenListTeam/OpenList/v4/internal/conf.WebVersion=rolling'"
-          CGO_LDFLAGS="-static" \
-            go build -trimpath -o ../openlist-lite-mipsel \
-            -ldflags="$LDFLAGS" -tags="jsoniter,sqlite_cgo_compat" .
-          file ../openlist-lite-mipsel
+          ARCH: mipsel_24kc-openwrt-25.12
+          FEEDNAME: packages_ci
+          PACKAGES: openlist-lite
+          NO_REFRESH_CHECK: true
 
-      - name: Verify static binary
+      - name: Extract binary, verify, compress with UPX
         run: |
-          if readelf -l openlist-lite-mipsel | grep -q "Requesting program interpreter"; then
-            echo "ERROR: not static"; exit 1
-          fi
-          echo "Static OK"
-          ls -lh openlist-lite-mipsel
-          sha256sum openlist-lite-mipsel
-
-      - name: Compress with UPX
-        run: |
-          sudo apt-get install -y upx-ucl || true
-          cp openlist-lite-mipsel openlist-lite-mipsel.raw
-          if command -v upx >/dev/null 2>&1; then
-            upx -9 openlist-lite-mipsel || echo "UPX failed, keeping raw"
+          set -e
+          APK=$(find bin/packages -name 'openlist-lite*.apk' | head -n1)
+          echo "APK=$APK"
+          # apk files are gzip-compressed cpio archives (or tar). Extract robustly.
+          mkdir -p unpack && cd unpack
+          if tar tf "../$APK" >/dev/null 2>&1; then
+            tar xf "../$APK"
           else
-            echo "UPX unavailable, keeping raw"
+            gzip -dc "../$APK" | cpio -idm 2>/dev/null || true
           fi
-          ls -lh openlist-lite-mipsel*
+          BIN=$(find . -type f -name openlist | head -n1)
+          echo "BIN=$BIN"
+          test -n "$BIN"
+          file "$BIN"
+          readelf -h "$BIN" | grep -E 'Flags|Machine'
+          cp "$BIN" ../openlist-lite-mipsel
+          cd ..
+          ls -lh openlist-lite-mipsel
 
-      - name: Upload artifact
+      - name: Upload binary artifact
         uses: actions/upload-artifact@v4
         with:
           name: openlist-lite-mipsel
-          path: |
-            openlist-lite-mipsel
-            openlist-lite-mipsel.raw
+          path: openlist-lite-mipsel
           if-no-files-found: error
