@@ -30,30 +30,38 @@ jobs:
           NO_REFRESH_CHECK: true
           V: "s"
 
-      - name: Extract binary, verify, compress with UPX
+      - name: Locate compiled binary
+        id: findbin
         run: |
           set -e
-          APK=$(find bin/packages -name 'openlist-lite*.apk' | head -n1)
-          echo "APK=$APK"
-          test -n "$APK"
-          mkdir -p unpack && cd unpack
-          # OpenWrt apk is a gzip-compressed cpio archive
-          gzip -dc "../$APK" | cpio -idm 2>/dev/null
-          BIN=$(find . -type f -name openlist | head -n1)
+          BIN=""
+          # 1) Try the SDK build_dir on the runner
+          BIN=$(find /home/runner/work -type f -name OpenList -path '*OpenList-4.2.10*' 2>/dev/null | head -n1)
+          # 2) Fall back to extracting the apk (zstd-compressed cpio)
+          if [ -z "$BIN" ]; then
+            APK=$(find bin/packages -name 'openlist-lite*.apk' | head -n1)
+            echo "APK=$APK"
+            mkdir -p unpack && cd unpack
+            zstd -dc "../$APK" 2>/dev/null | cpio -idm 2>/dev/null || cat "../$APK" | cpio -idm 2>/dev/null || true
+            cd ..
+            BIN=$(find unpack -type f -name openlist | head -n1)
+          fi
           echo "BIN=$BIN"
           test -n "$BIN"
           file "$BIN"
           readelf -h "$BIN" | grep -E 'Flags|Machine'
-          cp "$BIN" ../openlist-lite-mipsel.raw
-          cd ..
+          cp "$BIN" openlist-lite-mipsel.raw
+          ls -lh openlist-lite-mipsel.raw
 
-          # Compress with UPX
+      - name: Compress with UPX
+        run: |
+          set -e
           curl -fsSL -o upx.tar.xz https://github.com/upx/upx/releases/download/v5.0.2/upx-5.0.2-amd64_linux.tar.xz
           tar xf upx.tar.xz
           UPX=$(find . -type f -path '*/upx' | head -n1)
           chmod +x "$UPX"
           cp openlist-lite-mipsel.raw openlist-lite-mipsel
-          "$UPX" --lzma --best openlist-lite-mipsel || echo "UPX failed; keeping raw as final"
+          "$UPX" --lzma --best openlist-lite-mipsel || { echo "UPX failed; use raw"; cp openlist-lite-mipsel.raw openlist-lite-mipsel; }
           ls -lh openlist-lite-mipsel*
 
       - name: Upload binary artifact
