@@ -27,7 +27,7 @@ GO_PKG:=github.com/OpenListTeam/OpenList
 GO_PKG_LDFLAGS:= \
 	-X '$(GO_PKG)/v4/internal/conf.BuiltAt=$(shell date '+%Y-%m-%d %H:%M:%S %z')' \
 	-X '$(GO_PKG)/v4/internal/conf.Version=v$(PKG_VERSION)-lite (OpenWrt $(ARCH_PACKAGES))' \
-	-X '$(GO_PKG)/v4/internal/conf.WebVersion=v$(PKG_VERSION)'
+	-X '$(GO_PKG)/v4/internal/conf.WebVersion=rolling'
 GO_PKG_EXCLUDES:=drivers/lark
 
 include $(INCLUDE_DIR)/package.mk
