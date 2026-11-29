@@ -40,7 +40,7 @@ mv "$ROOTGO.tmp" "$ROOTGO"
 mkdir -p "$SRC/public/dist"
 if command -v curl >/dev/null 2>&1; then
   curl -fsSL --max-time 30 \
-    "https://cdn.jsdelivr.net/npm/@openlist-frontend/openlist-frontend@latest/dist/lite/index.html" \
+    "https://cdn.jsdelivr.net/npm/@openlist-frontend/openlist-frontend@4.2.9/dist/lite/index.html" \
     -o "$SRC/public/dist/index.html" || echo 'curl failed; index.html will use fallback'
 fi
 if [ ! -s "$SRC/public/dist/index.html" ]; then
