@@ -1,0 +1,42 @@
+name: Build xfrpc Lite (mipsel_24kc)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  build:
+    name: mipsel_24kc-openwrt-25.12
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build package with OpenWrt SDK
+        uses: sbwml/openwrt-gh-action-sdk@go1.26
+        env:
+          ARCH: mipsel_24kc-openwrt-25.12
+          FEEDNAME: packages_ci
+          PACKAGES: xfrpc-lite
+          NO_REFRESH_CHECK: true
+          V: "s"
+
+      - name: Verify binary
+        run: |
+          set -e
+          BIN="xfrpc-mipsel.raw"
+          ls -lh "$BIN"
+          file "$BIN"
+          readelf -h "$BIN" | grep -E 'Flags|Machine'
+          sha256sum "$BIN"
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xfrpc-mipsel
+          path: xfrpc-mipsel.raw
+          if-no-files-found: error
