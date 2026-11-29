@@ -9,8 +9,8 @@ PKG_VERSION:=5.11.1004
 PKG_RELEASE:=1
 
 PKG_SOURCE:=xfrpc-$(PKG_VERSION).tar.gz
-PKG_SOURCE_URL:=https://codeload.github.com/liudf0716/xfrpc/tar.gz/$(PKG_VERSION)?
-PKG_HASH:=78d7cedce42b0101c330de594e94f9851f04db21bc482eee14d30432de4dfadf
+PKG_SOURCE_URL:=https://codeload.github.com/liudf0716/xfrpc/tar.gz/2b00441f21b6?
+PKG_HASH:=cfa190e42ee5de1c8a73d9f1d9cfafd38c03f4df3050e719396276b1d4bacac8
 PKG_BUILD_DIR:=$(BUILD_DIR)/xfrpc-$(PKG_VERSION)
 
 PKG_MAINTAINER:=CodeBuddy
