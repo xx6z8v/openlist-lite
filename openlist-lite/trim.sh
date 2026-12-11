@@ -30,17 +30,20 @@ ALLGO="$SRC/drivers/all.go"
   echo 'func All() {}'
 } > "$ALLGO"
 
-# 2) cmd/root.go: drop offline-download + archive registrations.
+# 2) cmd/root.go: drop ONLY the offline-download registration.
+#    KEEP internal/archive: it registers /api/public/archive_extensions.
+#    Removing it makes that API return data:null, which crashes the frontend
+#    (archiveExtensions.some() on null -> "Cannot read properties of null").
 #    Use grep -v (busybox-friendly) instead of sed with unusual delimiters.
 ROOTGO="$SRC/cmd/root.go"
-grep -v 'internal/archive"' "$ROOTGO" | grep -v 'internal/offline_download"' > "$ROOTGO.tmp"
+grep -v 'internal/offline_download"' "$ROOTGO" > "$ROOTGO.tmp"
 mv "$ROOTGO.tmp" "$ROOTGO"
 
 # 3) Embed only the lite frontend bootstrap index.html (JS/CSS load from CDN at runtime).
 mkdir -p "$SRC/public/dist"
 if command -v curl >/dev/null 2>&1; then
   curl -fsSL --max-time 30 \
-    "https://cdn.jsdelivr.net/npm/@openlist-frontend/openlist-frontend@4.2.9/dist/lite/index.html" \
+    "https://cdn.jsdelivr.net/npm/@openlist-frontend/openlist-frontend@4.2.9/dist/index.html" \
     -o "$SRC/public/dist/index.html" || echo 'curl failed; index.html will use fallback'
 fi
 if [ ! -s "$SRC/public/dist/index.html" ]; then
