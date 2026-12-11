@@ -2,12 +2,8 @@ ARG CONTAINER=ghcr.io/openwrt/sdk
 ARG ARCH=mipsel_24kc-openwrt-25.12
 FROM $CONTAINER:$ARCH
 
-# upx binary used by some packages; harmless if unused
-ADD bin/upx /usr/bin/upx
-RUN chmod +x /usr/bin/upx
-
-# Use our patched entrypoint (fixes wrong Go 1.26.12 hash in sbwml feed)
+# Use our patched entrypoint (fixes wrong Go 1.26.12 hash in sbwml feed).
+# ADD preserves the executable bit from git; no chmod needed.
 ADD entrypoint-fixed.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
 
 ENTRYPOINT ["/entrypoint.sh"]
