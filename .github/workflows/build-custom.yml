@@ -38,7 +38,7 @@ jobs:
             -e PACKAGES=openlist-lite \
             -e NO_REFRESH_CHECK=true \
             -e V=s \
-            sdk-fixed /bin/sh /entrypoint.sh
+            sdk-fixed
 
       - name: Verify binary
         run: |
