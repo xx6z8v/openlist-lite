@@ -1,0 +1,57 @@
+name: Build OpenList Lite (fixed SDK)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  build:
+    name: mipsel_24kc-openwrt-25.12
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker QEMU
+        uses: docker/setup-qemu-action@v4
+      - name: Set up Docker Buildx
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.sdk
+          push: false
+          load: true
+          tags: sdk-fixed
+          build-args: |
+            CONTAINER=ghcr.io/openwrt/sdk
+            ARCH=mipsel_24kc-openwrt-25.12
+
+      - name: Build package with patched SDK
+        run: |
+          mkdir -p artifacts
+          docker run --rm \
+            -v "$PWD":/feed \
+            -v "$PWD/artifacts":/artifacts \
+            -e FEEDNAME=packages_ci \
+            -e PACKAGES=openlist-lite \
+            -e NO_REFRESH_CHECK=true \
+            -e V=s \
+            sdk-fixed
+
+      - name: Verify binary
+        run: |
+          set -e
+          BIN="openlist-lite-mipsel.raw"
+          ls -lh "$BIN"
+          file "$BIN"
+          readelf -h "$BIN" | grep -E 'Flags|Machine'
+          sha256sum "$BIN"
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openlist-lite-mipsel
+          path: openlist-lite-mipsel.raw
+          if-no-files-found: error
